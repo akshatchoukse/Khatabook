@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowDownLeft, ArrowUpRight } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { CustomerBrowser } from '@/components/khata/CustomerBrowser'
+import { TodayStatus } from '@/components/khata/TodayStatus'
 import { SendAllButton } from '@/components/SendAllButton'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -71,6 +73,12 @@ export default function DashboardPage() {
           <p className="font-semibold tabular-nums">{formatPaise(data?.today_collection_paise ?? 0)}</p>
         </div>
       </div>
+
+      {data && data.reminders_today.eligible > 0 && (
+        <Link to="/reminders" className="block transition-opacity hover:opacity-90">
+          <TodayStatus sent={data.reminders_today.sent} total={data.reminders_today.eligible} compact />
+        </Link>
+      )}
 
       <CustomerBrowser />
     </div>

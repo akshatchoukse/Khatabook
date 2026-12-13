@@ -14,6 +14,7 @@ class OptionalMobileField(MobileField):
 
 
 class CustomerSerializer(serializers.Serializer):
+    title = serializers.ChoiceField(("", "Mr.", "Mrs.", "Ms."), required=False, default="")
     name = serializers.CharField(max_length=100, trim_whitespace=True)
     mobile_number = MobileField()
     alternate_mobile = OptionalMobileField(required=False, allow_blank=True, default="")

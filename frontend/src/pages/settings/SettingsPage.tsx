@@ -224,6 +224,7 @@ function TemplatesCard() {
               </div>
               <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-sm text-muted">
                 {renderTemplate(t.body, {
+                  title: 'Mr.',
                   customer_name: 'Ramesh Kumar',
                   balance_paise: 450000,
                   business_name: business?.name ?? '',
@@ -260,7 +261,7 @@ function TemplateDialog({ template, onClose }: { template: Template | 'new' | nu
     if (template === 'new') {
       setName('')
       setLanguage('en')
-      setBody('Hello {{customer_name}},\nYour pending amount with {{business_name}} is ₹{{outstanding_amount}}.')
+      setBody('{{greeting}} {{title}} {{customer_name}},\n\nYour pending amount with {{business_name}} is ₹{{outstanding_amount}}. Kindly make the payment at your earliest convenience.\n\nThank you!\n{{business_name}}')
     } else if (template) {
       setName(template.name)
       setLanguage(template.language)
@@ -310,7 +311,8 @@ function TemplateDialog({ template, onClose }: { template: Template | 'new' | nu
             <p className="mb-1.5 text-sm font-medium">Preview</p>
             <p className="whitespace-pre-wrap rounded-lg bg-subtle p-3 text-sm">
               {renderTemplate(body, {
-                customer_name: 'Ramesh Kumar',
+                title: 'Mr.',
+                  customer_name: 'Ramesh Kumar',
                 balance_paise: 450000,
                 business_name: business?.name ?? '',
                 business_mobile: business?.mobile_number ?? '',

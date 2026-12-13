@@ -22,6 +22,8 @@ export default function RemindersPage() {
   const finish = (s: MessageSession) => {
     setFinished(s)
     qc.setQueryData(['active-session'], null)
+    qc.invalidateQueries({ queryKey: ['eligible'] })
+    qc.invalidateQueries({ queryKey: ['dashboard'] })
   }
 
   if (active.isLoading) return <Skeleton className="h-64 w-full" />

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { BellOff, MessageCircle, MessageSquareText, Pencil, Search, Send } from 'lucide-react'
+import { BellOff, CheckCircle2, MessageCircle, MessageSquareText, Pencil, Search, Send } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,12 +11,13 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Input, NativeSelect, Textarea } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
+import { TodayStatus } from '@/components/khata/TodayStatus'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 import { errorMessage } from '@/services/api'
 import { khata } from '@/services/khata'
-import type { Channel, MessageSession } from '@/types'
-import { formatDate } from '@/utils/dates'
+import type { Channel, Customer, MessageSession } from '@/types'
+import { formatDate, formatDateTime } from '@/utils/dates'
 import { formatPaise } from '@/utils/money'
 import { renderTemplate, templateProblems, usesDueDate } from '@/utils/template'
 
@@ -64,6 +65,7 @@ export function ReminderSetup({
   const [search, setSearch] = useState('')
   const [expanded, setExpanded] = useState<string | null>(null)
   const [initialised, setInitialised] = useState(false)
+  const [show, setShow] = useState<'all' | 'pending' | 'sent'>('pending')
 
   const customers = useMemo(() => eligible.data?.customers ?? [], [eligible.data])
 
@@ -72,10 +74,12 @@ export function ReminderSetup({
     setChannel(eligible.data.default_channel)
     const def = templates.data.templates.find((t) => t.is_default) ?? templates.data.templates[0]
     setTemplateId(def?.id ?? '')
+    // Pre-select only the customers who haven't been sent a reminder today.
     const ids = onlyCustomerId
       ? customers.filter((c) => c.id === onlyCustomerId).map((c) => c.id)
-      : customers.map((c) => c.id)
+      : customers.filter((c) => !c.sent_today).map((c) => c.id)
     setSelected(new Set(ids))
+    if (onlyCustomerId || ids.length === 0) setShow('all')
     setInitialised(true)
   }, [eligible.data, templates.data, customers, onlyCustomerId, initialised])
 
@@ -86,16 +90,18 @@ export function ReminderSetup({
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return customers
     const digits = q.replace(/\D/g, '')
-    return customers.filter((c) => c.name.toLowerCase().includes(q) || (digits.length >= 3 && c.mobile_number.includes(digits)))
-  }, [customers, search])
+    return customers
+      .filter((c) => (show === 'all' ? true : show === 'sent' ? c.sent_today : !c.sent_today))
+      .filter((c) => !q || c.name.toLowerCase().includes(q) || (digits.length >= 3 && c.mobile_number.includes(digits)))
+  }, [customers, search, show])
 
   const chosen = customers.filter((c) => selected.has(c.id))
   const chosenTotal = chosen.reduce((s, c) => s + c.balance_paise, 0)
-  const preview = (c: { name: string; balance_paise: number }) =>
+  const preview = (c: { name: string; title?: Customer['title']; balance_paise: number }) =>
     renderTemplate(body, {
       customer_name: c.name,
+      title: c.title,
       balance_paise: c.balance_paise,
       business_name: business?.name ?? '',
       business_mobile: business?.mobile_number ?? '',
@@ -146,6 +152,8 @@ export function ReminderSetup({
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start [&>*]:min-w-0">
       <div className="flex flex-col gap-4">
+        <TodayStatus sent={eligible.data!.sent_today_count} total={eligible.data!.total_customers} />
+
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Stat label="Eligible customers" value={String(eligible.data!.total_customers)} />
           <Stat label="Total outstanding" value={formatPaise(eligible.data!.total_outstanding_paise)} tone="text-danger" />
@@ -172,6 +180,26 @@ export function ReminderSetup({
               </Button>
             </div>
           </div>
+          <div className="flex gap-1 overflow-x-auto border-b px-4 py-2">
+            {(
+              [
+                ['pending', `Not sent today (${eligible.data!.remaining_today_count})`],
+                ['sent', `Sent today (${eligible.data!.sent_today_count})`],
+                ['all', `All (${eligible.data!.total_customers})`],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                onClick={() => setShow(k)}
+                className={cn(
+                  'whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium text-muted',
+                  show === k && 'border-primary bg-primary-soft text-primary',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <label className="flex items-center gap-3 border-b bg-subtle/50 px-4 py-2 text-xs font-medium text-muted">
             <Checkbox
               checked={allVisibleSelected ? true : visible.some((c) => selected.has(c.id)) ? 'indeterminate' : false}
@@ -185,6 +213,11 @@ export function ReminderSetup({
             {visible.length} shown · {chosen.length} selected
           </label>
           <div className="max-h-[60dvh] divide-y overflow-y-auto">
+            {visible.length === 0 && (
+              <p className="px-4 py-8 text-center text-sm text-muted">
+                {show === 'pending' ? 'Everyone has been sent a reminder today ✓' : 'No customers here.'}
+              </p>
+            )}
             {visible.map((c) => (
               <div key={c.id} className="px-4 py-3">
                 <div className="flex items-center gap-3">
@@ -199,9 +232,16 @@ export function ReminderSetup({
                     aria-label={`Select ${c.name}`}
                   />
                   <button className="min-w-0 flex-1 text-left" onClick={() => setExpanded(expanded === c.id ? null : c.id)}>
-                    <p className="truncate font-medium">{c.name}</p>
+                    <p className="flex items-center gap-1.5 truncate font-medium">
+                      {c.sent_today && <CheckCircle2 className="size-4 shrink-0 text-success" aria-label="Sent today" />}
+                      <span className="truncate">{c.name}</span>
+                    </p>
                     <p className="truncate text-xs text-muted">
-                      +91 {c.mobile_number} · Last paid {formatDate(c.last_payment_at)}
+                      {c.sent_today && c.sent_today_at ? (
+                        <span className="text-success">Sent today {formatDateTime(c.sent_today_at).split(', ')[1]}</span>
+                      ) : (
+                        <>+91 {c.mobile_number} · Last paid {formatDate(c.last_payment_at)}</>
+                      )}
                     </p>
                   </button>
                   <div className="text-right">
@@ -249,7 +289,7 @@ export function ReminderSetup({
             </div>
           ) : (
             <Field label="Message (for this run)" htmlFor="custom" error={problem ?? undefined}
-              hint="Use {{customer_name}}, {{outstanding_amount}}, {{business_name}}, {{business_mobile}}, {{due_date}}">
+              hint="Use {{greeting}}, {{title}}, {{customer_name}}, {{outstanding_amount}}, {{business_name}}, {{business_mobile}}, {{due_date}}">
               <Textarea id="custom" rows={7} value={customBody} onChange={(e) => setCustomBody(e.target.value)} />
               <Button variant="link" size="sm" className="self-start" onClick={() => setCustomBody(null)}>
                 Use template instead

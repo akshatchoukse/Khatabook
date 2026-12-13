@@ -1,11 +1,16 @@
 import re
+from datetime import datetime
 
 from utils.errors import ApiError
 from utils.money import format_inr
+from utils.timez import IST
 
-VARIABLES = ("customer_name", "outstanding_amount", "business_name", "business_mobile", "due_date")
+VARIABLES = ("greeting", "title", "customer_name", "outstanding_amount", "business_name", "business_mobile",
+             "due_date")
 _TOKEN = re.compile(r"\{\{\s*([a-zA-Z_]+)\s*\}\}")
+_SPACES = re.compile(r"[ \t]{2,}")
 MAX_LEN = 1000
+TITLES = ("", "Mr.", "Mrs.", "Ms.")
 
 
 def validate_template(body: str) -> str:
@@ -27,12 +32,32 @@ def uses(body: str, var: str) -> bool:
     return var in _TOKEN.findall(body)
 
 
-def render(body: str, *, customer: dict, business: dict, due_date: str = "") -> str:
+def greeting(now: datetime | None = None) -> str:
+    """Time-of-day greeting in India time."""
+    hour = (now or datetime.now(IST)).astimezone(IST).hour
+    if 5 <= hour < 12:
+        return "Good morning"
+    if 12 <= hour < 17:
+        return "Good afternoon"
+    if 17 <= hour < 21:
+        return "Good evening"
+    return "Good night"
+
+
+def _pretty_mobile(m: str) -> str:
+    return f"+91 {m[:5]} {m[5:]}" if len(m) == 10 and m.isdigit() else m
+
+
+def render(body: str, *, customer: dict, business: dict, due_date: str = "", now: datetime | None = None) -> str:
     values = {
+        "greeting": greeting(now),
+        "title": customer.get("title", ""),
         "customer_name": customer["name"],
         "outstanding_amount": format_inr(customer["balance_paise"]),
         "business_name": business.get("name", ""),
-        "business_mobile": business.get("mobile_number", ""),
+        "business_mobile": _pretty_mobile(business.get("mobile_number", "")),
         "due_date": due_date,
     }
-    return _TOKEN.sub(lambda m: values.get(m.group(1), ""), body)
+    text = _TOKEN.sub(lambda m: values.get(m.group(1), ""), body)
+    # An empty {{title}} must not leave "Hello  Ravi" or a trailing space behind.
+    return "\n".join(_SPACES.sub(" ", line).strip() for line in text.split("\n"))

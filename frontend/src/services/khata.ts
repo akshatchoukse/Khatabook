@@ -32,6 +32,7 @@ export interface CustomerQuery {
 export type CustomerInput = Partial<
   Pick<
     Customer,
+    | 'title'
     | 'name'
     | 'mobile_number'
     | 'alternate_mobile'

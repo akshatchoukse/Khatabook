@@ -94,6 +94,6 @@ def set_default(request, template_id):
 def preview(request):
     body = validate_template(str(request.data.get("body", "")))
     business = get_db().businesses.find_one({"_id": request.user.business_id})
-    sample = {"name": "Ramesh Kumar", "balance_paise": 450000}
+    sample = {"title": "Mr.", "name": "Ramesh Kumar", "balance_paise": 450000}
     return ok({"message": render(body, customer=sample, business=business,
                                  due_date=str(request.data.get("due_date", "") or "15-01-2027")[:20])})

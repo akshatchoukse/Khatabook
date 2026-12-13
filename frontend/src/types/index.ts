@@ -35,8 +35,11 @@ export interface AuthPayload {
 
 export type Channel = 'WHATSAPP' | 'SMS'
 
+export type Title = '' | 'Mr.' | 'Mrs.' | 'Ms.'
+
 export interface Customer {
   id: string
+  title: Title
   name: string
   mobile_number: string
   alternate_mobile: string
@@ -96,6 +99,7 @@ export interface DashboardSummary {
   today_credit_paise: number
   today_collection_paise: number
   recent_transactions: (Transaction & { customer_name: string })[]
+  reminders_today: { eligible: number; sent: number; remaining: number }
 }
 
 export interface Template {
@@ -134,10 +138,17 @@ export interface MessageSession {
   excluded_count?: number
 }
 
+export interface EligibleCustomer extends Customer {
+  sent_today: boolean
+  sent_today_at: string | null
+}
+
 export interface Eligible {
-  customers: Customer[]
+  customers: EligibleCustomer[]
   total_customers: number
   total_outstanding_paise: number
+  sent_today_count: number
+  remaining_today_count: number
   default_channel: Channel
   default_template_id: string | null
   min_outstanding_paise: number

@@ -1,6 +1,7 @@
 from rest_framework.decorators import api_view
 
 from apps.customers.repository import ACTIVE
+from apps.reminders.eligibility import today_status
 from config.mongo import get_db
 from utils.db import serialize
 from utils.responses import ok
@@ -47,4 +48,5 @@ def summary(request):
         "today_credit_paise": by_type.get("CREDIT", 0),
         "today_collection_paise": by_type.get("DEBIT", 0),
         "recent_transactions": serialize(recent),
+        "reminders_today": today_status(bid),
     })

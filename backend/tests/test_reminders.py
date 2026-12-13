@@ -36,7 +36,9 @@ def test_session_renders_personalised_messages_and_enforces_eligibility(api, own
     assert s["total_customers"] == 1 and s["excluded_count"] == 4
     log = s["logs"][0]
     assert log["status"] == "PENDING" and log["mobile_number"] == "9811111111"
-    assert "Due Wala ji" in log["message_content"] and "₹4,500 hai" in log["message_content"]
+    text = log["message_content"]
+    assert re.match(r"^Good (morning|afternoon|evening|night) Due Wala,", text), text
+    assert "Your pending amount is ₹4,500." in text and " ji" not in text
     # only one open run at a time
     again = api.post("/api/v1/message-sessions/", {"customer_ids": [due["id"]], "channel": "SMS"}, format="json")
     assert again.status_code == 409
@@ -109,6 +111,30 @@ def test_templates_validation_and_due_date(api, owner, make_customer, add_txn):
     assert prev.json()["data"]["message"] == "Ramesh Kumar Sharma Kirana"
 
 
+def test_greeting_and_title_rendering():
+    from datetime import datetime
+
+    from apps.messages.render import greeting, render
+    from utils.timez import IST
+    at = lambda h: datetime(2026, 12, 13, h, 0, tzinfo=IST)  # noqa: E731
+    assert [greeting(at(h)) for h in (6, 13, 18, 23, 2)] == [
+        "Good morning", "Good afternoon", "Good evening", "Good night", "Good night"]
+    body = "{{greeting}} {{title}} {{customer_name}},\nPay ₹{{outstanding_amount}}"
+    biz = {"name": "Shop", "mobile_number": "9876543210"}
+    assert render("{{business_mobile}}", customer={"name": "x", "balance_paise": 0}, business=biz) == "+91 98765 43210"
+    assert render(body, customer={"title": "Mrs.", "name": "Asha", "balance_paise": 12345}, business=biz,
+                  now=at(9)) == "Good morning Mrs. Asha,\nPay ₹123.45"
+    assert render(body, customer={"name": "Ravi", "balance_paise": 100}, business=biz,
+                  now=at(15)) == "Good afternoon Ravi,\nPay ₹1"
+
+
+def test_customer_title_saved(api, owner, make_customer):
+    c = make_customer(title="Mr.")
+    assert c["title"] == "Mr."
+    assert api.post("/api/v1/customers/", {"name": "X", "mobile_number": "9000000088", "title": "Dr."},
+                    format="json").status_code == 400
+
+
 def test_other_business_cannot_touch_sessions(api, owner, make_customer, add_txn, register):
     from rest_framework.test import APIClient
     s = _start(api, make_customer, add_txn, n=1)
@@ -128,3 +154,21 @@ def test_no_scheduler_or_messaging_worker_exists():
     assert not re.search(r"import (celery|redis|apscheduler|twilio|schedule)\b", code)
     assert not (root / "Dockerfile").exists()
     assert get_db is not None
+
+
+def test_daily_sent_tick(api, owner, make_customer, add_txn, mongo_db):
+    from datetime import timedelta
+    s = _start(api, make_customer, add_txn, n=3)
+    a, b, _ = s["logs"]
+    api.patch(f"/api/v1/message-logs/{a['id']}/", {"status": "OPENED"}, format="json")
+    api.patch(f"/api/v1/message-logs/{a['id']}/", {"status": "MARKED_SENT_BY_OWNER"}, format="json")
+    api.patch(f"/api/v1/message-logs/{b['id']}/", {"status": "SKIPPED"}, format="json")  # skipped is not "sent"
+    data = api.get("/api/v1/reminders/eligible/").json()["data"]
+    ticks = {c["id"]: c["sent_today"] for c in data["customers"]}
+    assert ticks == {a["customer_id"]: True, b["customer_id"]: False, s["logs"][2]["customer_id"]: False}
+    assert (data["sent_today_count"], data["remaining_today_count"]) == (1, 2)
+    assert api.get("/api/v1/dashboard/summary/").json()["data"]["reminders_today"] == \
+        {"eligible": 3, "sent": 1, "remaining": 2}
+    # a confirmation from yesterday does not count for today
+    mongo_db.message_logs.update_many({}, {"$set": {"owner_confirmed_at": __import__("utils.db").db.now() - timedelta(days=2)}})
+    assert api.get("/api/v1/reminders/eligible/").json()["data"]["sent_today_count"] == 0

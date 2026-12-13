@@ -149,7 +149,7 @@ export default function CustomerLedgerPage() {
           </button>
         ))}
         {range === 'custom' && (
-          <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:w-auto">
             <Input type="date" value={custom.from} max={custom.to}
               onChange={(e) => setCustom((v) => ({ ...v, from: e.target.value }))} className="h-9" aria-label="From" />
             <span className="text-muted">–</span>

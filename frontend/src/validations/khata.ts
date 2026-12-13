@@ -13,6 +13,7 @@ const rupees = (label: string, allowZero = false) =>
     }, `Enter a valid ${label}`)
 
 export const customerSchema = z.object({
+  title: z.enum(['', 'Mr.', 'Mrs.', 'Ms.']),
   name: z.string().trim().min(1, 'Enter customer name').max(100),
   mobile_number: mobile,
   alternate_mobile: z

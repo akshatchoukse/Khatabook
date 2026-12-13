@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, ExternalLink, MessageCircle, MessageSquareText, Pause, Play, SkipForward, Square } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -24,6 +24,7 @@ const STATUS: Record<LogStatus, { label: string; variant: 'default' | 'primary' 
 const isOpenStatus = (s: LogStatus) => s === 'PENDING' || s === 'OPENED' || s === 'FAILED_TO_OPEN'
 
 export function SendingRunner({ initial, onFinished }: { initial: MessageSession; onFinished: (s: MessageSession) => void }) {
+  const qc = useQueryClient()
   const [session, setSession] = useState(initial)
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
@@ -50,7 +51,13 @@ export function SendingRunner({ initial, onFinished }: { initial: MessageSession
   const update = useMutation({
     mutationFn: (v: { id: string; status?: LogStatus; message_content?: string }) =>
       khata.updateLog(v.id, { status: v.status, message_content: v.message_content }),
-    onSuccess: (r) => applyLog(r.log, r.session),
+    onSuccess: (r) => {
+      applyLog(r.log, r.session)
+      if (r.log.status === 'MARKED_SENT_BY_OWNER') {
+        qc.invalidateQueries({ queryKey: ['eligible'] })
+        qc.invalidateQueries({ queryKey: ['dashboard'] })
+      }
+    },
     onError: (e) => toast.error(errorMessage(e)),
   })
 

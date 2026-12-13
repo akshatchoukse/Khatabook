@@ -100,7 +100,7 @@ export function TransactionDialog({
               {...register('description')}
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
             <Field label="Date" htmlFor="t-date" error={errors.transaction_date?.message}>
               <Input id="t-date" type="date" max={todayISO()} {...register('transaction_date')} />
             </Field>

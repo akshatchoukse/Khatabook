@@ -1,7 +1,9 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import type { ApiEnvelope, AuthPayload } from '@/types'
 
-export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1'
+// Production builds call /api on the same domain; vercel.json proxies it to Render.
+export const API_BASE =
+  import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api/v1' : 'http://localhost:8000/api/v1')
 
 let accessToken: string | null = null
 let onSessionExpired: (() => void) | null = null
@@ -86,6 +88,9 @@ export async function unwrap<T>(p: Promise<{ data: ApiEnvelope<T> }>): Promise<T
   return (await p).data.data
 }
 
+/** crypto.randomUUID only exists on HTTPS / localhost; iPhone on http://<LAN-IP> needs the fallback. */
 export function newIdempotencyKey(): string {
-  return crypto.randomUUID()
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }

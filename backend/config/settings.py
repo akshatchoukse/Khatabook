@@ -101,9 +101,10 @@ JWT_ACCESS_MINUTES = int(os.getenv("JWT_ACCESS_MINUTES", "15"))
 JWT_REFRESH_DAYS = int(os.getenv("JWT_REFRESH_DAYS", "7"))
 REFRESH_COOKIE_NAME = "dk_refresh"
 COOKIE_SECURE = env_bool("COOKIE_SECURE", not DEBUG)
-# Frontend (Vercel) and backend (Render) live on different sites, so the
-# refresh cookie must be SameSite=None + Secure in production.
-COOKIE_SAMESITE = "None" if COOKIE_SECURE else "Lax"
+# In production the browser talks to the API through the Vercel domain
+# (vercel.json rewrites /api/* to Render), so the refresh cookie is first-party
+# and Lax works, including on iPhone Safari which blocks third-party cookies.
+COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "Lax")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 
 # ---------------------------------------------------------------- DRF
@@ -157,6 +158,7 @@ SECURE_REFERRER_POLICY = "same-origin"
 if not DEBUG and not TESTING:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
+    SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 

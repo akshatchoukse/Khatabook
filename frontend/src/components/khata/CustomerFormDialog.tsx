@@ -23,6 +23,7 @@ type Values = z.infer<typeof customerSchema>
 function defaults(c?: Customer): Values {
   const ob = c?.opening_balance_paise ?? 0
   return {
+    title: c?.title ?? '',
     name: c?.name ?? '',
     mobile_number: c?.mobile_number ?? '',
     alternate_mobile: c?.alternate_mobile ?? '',
@@ -76,6 +77,7 @@ export function CustomerFormDialog({
   const onSubmit = (v: Values) => {
     const ob = v.opening_balance ? rupeesToPaise(v.opening_balance)! : 0
     save.mutate({
+      title: v.title,
       name: v.name.trim(),
       mobile_number: normalizeIndianMobile(v.mobile_number)!,
       alternate_mobile: v.alternate_mobile ? normalizeIndianMobile(v.alternate_mobile)! : '',
@@ -93,9 +95,19 @@ export function CustomerFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title={customer ? 'Edit customer' : 'Add customer'}>
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
-          <Field label="Customer name" htmlFor="c-name" error={errors.name?.message}>
-            <Input id="c-name" autoComplete="off" {...register('name')} aria-invalid={!!errors.name} />
-          </Field>
+          <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-3">
+            <Field label="Title" htmlFor="c-title">
+              <NativeSelect id="c-title" {...register('title')}>
+                <option value="">None</option>
+                <option value="Mr.">Mr.</option>
+                <option value="Mrs.">Mrs.</option>
+                <option value="Ms.">Ms.</option>
+              </NativeSelect>
+            </Field>
+            <Field label="Customer name" htmlFor="c-name" error={errors.name?.message}>
+              <Input id="c-name" autoComplete="off" {...register('name')} aria-invalid={!!errors.name} />
+            </Field>
+          </div>
           <Field label="Mobile number" htmlFor="c-mobile" error={errors.mobile_number?.message}>
             <Input id="c-mobile" type="tel" inputMode="numeric" placeholder="98765 43210"
               {...register('mobile_number')} aria-invalid={!!errors.mobile_number} />

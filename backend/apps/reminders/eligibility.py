@@ -24,3 +24,23 @@ def eligible_customers(bid, settings: dict | None = None, only_ids=None) -> list
     docs = get_db().customers.find(q, {"business_id": 0, "name_lower": 0}).sort("balance_paise", -1)
     # Mobile numbers are validated on write, but re-check so a bad legacy row is never messaged.
     return [d for d in docs if normalize_indian_mobile(d.get("mobile_number", ""))]
+
+
+def sent_today(bid) -> dict:
+    """customer_id -> time the owner confirmed a reminder today (India date).
+    Only MARKED_SENT_BY_OWNER counts; opened or skipped messages do not."""
+    from utils.timez import ist_day_start, today_ist
+
+    rows = get_db().message_logs.aggregate([
+        {"$match": {"business_id": bid, "status": "MARKED_SENT_BY_OWNER",
+                    "owner_confirmed_at": {"$gte": ist_day_start(today_ist())}}},
+        {"$group": {"_id": "$customer_id", "at": {"$max": "$owner_confirmed_at"}}},
+    ])
+    return {r["_id"]: r["at"] for r in rows}
+
+
+def today_status(bid, settings: dict | None = None) -> dict:
+    customers = eligible_customers(bid, settings)
+    sent = sent_today(bid)
+    done = sum(1 for c in customers if c["_id"] in sent)
+    return {"eligible": len(customers), "sent": done, "remaining": len(customers) - done}
