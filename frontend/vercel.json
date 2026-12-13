@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://khatabook-api.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://akshat-khatabook.onrender.com/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

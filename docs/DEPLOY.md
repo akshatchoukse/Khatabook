@@ -14,7 +14,7 @@ Order matters: Atlas → Render (backend) → Vercel (frontend).
 2. **New → Blueprint** → choose the `Khatabook` repo → it reads `render.yaml`.
 3. It asks for `MONGODB_URI` → paste the string from step 1.3 → **Apply**.
 4. Wait for "Live" (~5 min). Open `https://<your-service>.onrender.com/api/health/` → should show `"database": true`.
-5. If your URL is not `https://khatabook-api.onrender.com` (name taken), edit `frontend/vercel.json` and put your URL in the `/api/:path*` rewrite, then push.
+5. If your URL is not `https://akshat-khatabook.onrender.com` (name taken), edit `frontend/vercel.json` and put your URL in the `/api/:path*` rewrite, then push.
 
 ## 3. Vercel (frontend)
 1. vercel.com → sign in with GitHub → **Add New → Project** → import `Khatabook`.
